@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-typecheck-unit-build:
+    name: Lint, Typecheck, Audit, Unit Tests & Build
+    runs-on: ubuntu-latest
+    env:
+      CSP_MODE: enforce
+      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://mivessora-ecommerce.vercel.app' }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_ci_placeholder' }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'ci_placeholder_service_role_key' }}
+      VERCEL_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Security audit (high & critical)
+        run: npm audit --audit-level=high
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Vitest unit tests
+        run: npm run test:unit
+
+      - name: Verify Zod env validation rejects missing required env
+        run: >
+          node -e "import('./lib/env-schema.mjs').then(({ validateEnv }) => {
+            try {
+              validateEnv({}, { includeServer: true });
+              console.error('Expected validateEnv to fail');
+              process.exit(1);
+            } catch (err) {
+              console.log('Verified build env gate:', err.message.split('\n')[0]);
+            }
+          })"
+
+      - name: Production Next.js build (CSP enforce)
+        run: npm run build
+
+      - name: Upload built app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build
+          path: |
+            .next
+            !**.nft.json
+          retention-days: 3
+
+  e2e-sql:
+    name: Playwright E2E, SQL RLS/Oversell
+    needs: lint-typecheck-unit-build
+    runs-on: ubuntu-latest
+    if: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+    env:
+      CSP_MODE: enforce
+      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://mivessora-ecommerce.vercel.app' }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VERCEL_ENV: preview
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download built app artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: next-build
+          path: .next
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install chromium
+
+      - name: SQL RLS & atomic oversell RPC tests
+        run: npm run test:sql
+
+      - name: Playwright end-to-end & WCAG 2.1 AA axe tests
+        run: npx playwright test --workers=1
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-reports
+          path: |
+            playwright-report
+          retention-days: 7

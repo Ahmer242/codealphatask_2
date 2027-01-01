@@ -1,0 +1,111 @@
+{
+  "name": "mivessora-beauty",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "dev:webpack": "next dev --webpack",
+    "clean:dev-cache": "node scripts/clean-dev-cache.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:sql": "node scripts/test-sql-rls-oversell.mjs",
+    "test:lighthouse": "npm run test:lighthouse:mobile && npm run test:lighthouse:desktop",
+    "test:lighthouse:mobile": "lhci autorun --config=./lighthouserc.json",
+    "test:lighthouse:desktop": "lhci autorun --config=./lighthouserc.desktop.json",
+    "test:a11y": "playwright test tests/a11y.spec.ts",
+    "test:states": "playwright test tests/states.spec.ts",
+    "test:search": "playwright test tests/search.spec.ts",
+    "test:security": "playwright test tests/security.spec.ts",
+    "test:auth": "playwright test tests/auth.spec.ts",
+    "test:catalog": "playwright test tests/catalog-admin.spec.ts",
+    "test:reviews": "playwright test tests/reviews.spec.ts",
+    "test:cart": "playwright test tests/cart-inventory.spec.ts",
+    "test:checkout": "playwright test tests/checkout.spec.ts",
+    "test:checkout-api": "node scripts/test-p16-orders.mjs",
+    "test:forms": "playwright test tests/forms-newsletter.spec.ts",
+    "test:forms-spam": "node scripts/test-forms-spam.mjs",
+    "test:header": "playwright test tests/header-capsule.spec.ts",
+    "test:observability": "playwright test tests/observability-analytics.spec.ts",
+    "test:concurrency": "node scripts/test-concurrency-oversell.mjs",
+    "test:cart-rls": "node scripts/verify-cart-rls.mjs",
+    "test:rls": "node scripts/verify-rls.mjs",
+    "test:reviews-rls": "node scripts/verify-reviews-rls.mjs",
+    "db:types": "node scripts/generate-supabase-types.mjs",
+    "security:audit": "node scripts/audit-supabase-hardening.mjs",
+    "catalog:import": "node scripts/import-catalog-csv.mjs",
+    "admin:grant": "node scripts/grant-admin.mjs",
+    "postinstall": "npx update-browserslist-db@latest --update-db --quiet --yes || true"
+  },
+  "browserslist": [
+    "chrome >= 109",
+    "edge >= 109",
+    "firefox >= 109",
+    "safari >= 16.4"
+  ],
+  "dependencies": {
+    "@sentry/nextjs": "^11.24.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
+    "clsx": "^2.1.1",
+    "framer-motion": "^11.11.11",
+    "lucide-react": "^0.454.0",
+    "next": "^16.0.7",
+    "pdfkit": "^0.20.2",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "react-hot-toast": "^2.4.1",
+    "resend": "^6.24.0",
+    "sharp": "^0.35.6",
+    "tailwind-merge": "^2.5.4",
+    "zod": "^4.6.7",
+    "zustand": "^5.0.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@next/bundle-analyzer": "^16.5.0",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.9.0",
+    "@types/pdfkit": "^0.17.6",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^10.16.0",
+    "eslint-config-next": "^16.5.0",
+    "postcss": "^8.4.47",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5.6.3",
+    "vitest": "^5.1.2"
+  },
+  "vercel": {
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "buildCommand": "npm run build",
+    "outputDirectory": "dist",
+    "framework": "nextjs",
+    "regions": [
+      "iad1"
+    ],
+    "functions": {
+      "api/*.js": {
+        "maxDuration": 30
+      }
+    }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "feature-*": true,
+      "internal-*": false
+    }
+  },
+  "allowScripts": {
+    "unrs-resolver@1.11.1": true
+  },
+  "overrides": {
+    "axios": "1.22.0"
+  }
+}
